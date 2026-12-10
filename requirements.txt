@@ -1,0 +1,6 @@
+# infer_sherpa.py (CPU)
+sherpa-onnx>=1.10
+numpy
+soundfile
+scipy
+huggingface_hub

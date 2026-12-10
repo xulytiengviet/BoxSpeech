@@ -1,1 +1,6 @@
-__pycache__/\n*.pt\n*.onnx\n*.safetensors\n
+__pycache__/
+*.pt
+*.onnx
+*.safetensors
+*.wav
+*.flac
