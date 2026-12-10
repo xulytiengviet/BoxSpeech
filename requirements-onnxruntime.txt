@@ -1,7 +1,0 @@
-# infer_onnxruntime.py. On GPU replace onnxruntime with onnxruntime-gpu (CUDA 12).
-onnxruntime>=1.17
-kaldi-native-fbank
-numpy
-soundfile
-scipy
-huggingface_hub

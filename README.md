@@ -1,68 +1,59 @@
 # BoxSpeech
 
-Nhận dạng tiếng nói tiếng Việt offline, nhỏ gọn, chạy được trên điện thoại và CPU.
+Nhận dạng tiếng nói tiếng Việt offline, nhỏ gọn, chạy trên CPU, GPU và điện thoại.
 
 | Mô hình | Tham số | Kích thước | Hugging Face |
 |---|---|---|---|
 | BoxSpeech-nano | 14M | int8 19,6 MB · fp32 60,3 MB | [contextboxai/BoxSpeech-nano](https://huggingface.co/contextboxai/BoxSpeech-nano) |
 
-Kiến trúc Zipformer + RNN-T (transducer), offline, đầu ra có viết hoa và dấu câu. Repo này chứa mã suy luận cho các tệp ONNX; model được tải tự động từ Hugging Face ở lần chạy đầu.
+Kiến trúc Zipformer + RNN-T (transducer), offline; đầu ra có viết hoa và dấu câu. Model được tải tự động từ Hugging Face ở lần chạy đầu.
+
+## Kiến trúc
+
+![Kiến trúc BoxSpeech-nano](https://raw.githubusercontent.com/iamdinhthuan/BoxSpeech/main/docs/architecture.png)
 
 ## Cài đặt
 
 ```bash
-git clone https://github.com/iamdinhthuan/BoxSpeech.git && cd BoxSpeech
-pip install -r requirements.txt                # sherpa-onnx (CPU)
-pip install -r requirements-onnxruntime.txt    # onnxruntime; trên GPU thay bằng onnxruntime-gpu
+pip install boxspeech                  # CPU (sherpa-onnx)
+pip install "boxspeech[gpu]"           # thêm onnxruntime-gpu để chạy GPU (CUDA 12)
+pip install "boxspeech[onnxruntime]"   # thêm backend onnxruntime trên CPU
 ```
 
-## Sử dụng
-
-### sherpa-onnx (CPU, giống runtime trên Android/iOS)
+## Dòng lệnh
 
 ```bash
-python infer_sherpa.py audio.wav                                  # int8, greedy
-python infer_sherpa.py --decoding beam --beam 4 a.wav b.flac      # modified beam search
-python infer_sherpa.py --precision fp32 audio.wav
-python infer_sherpa.py --list files.txt --output hyps.tsv         # mỗi dòng một đường dẫn -> "đường_dẫn<TAB>văn_bản"
+boxspeech audio.wav                                  # tự chọn: GPU nếu có, không thì CPU
+boxspeech --decoding beam a.wav b.flac               # modified beam search (beam 4)
+boxspeech --list files.txt -o hyps.tsv               # mỗi dòng một đường dẫn -> "đường_dẫn<TAB>văn_bản"
+boxspeech --device cpu --precision fp32 audio.wav
 ```
 
-### onnxruntime (CPU hoặc GPU, xử lý theo lô)
-
-```bash
-python infer_onnxruntime.py audio.wav                                    # fp32; tự dùng GPU nếu có, không thì CPU
-python infer_onnxruntime.py --decoding beam --list files.txt --output hyps.tsv
-python infer_onnxruntime.py --device cpu audio.wav                       # ép chạy CPU
-```
-
-`--device auto` (mặc định) dùng GPU khi đã cài `onnxruntime-gpu` và máy có GPU CUDA; nếu không thì tự chạy CPU. `infer_sherpa.py` luôn chạy CPU.
-
-```bash
-```
-
-### Trong Python
+## Python
 
 ```python
-from boxspeech_common import get_model_dir, load_audio
-from infer_sherpa import build_recognizer, transcribe
+import boxspeech
 
-rec = build_recognizer(get_model_dir(precision="int8"), precision="int8", decoding="greedy")
-print(transcribe(rec, [load_audio("audio.wav")]))
+model = boxspeech.load("nano")                       # hoặc load("nano", device="cpu", decoding="beam")
+print(model.transcribe("audio.wav"))                 # -> str
+print(model.transcribe(["a.wav", "b.flac"]))         # -> list[str]
+print(model.transcribe(samples))                     # numpy float32, mono, 16 kHz, giá trị trong [-1, 1]
 ```
 
-Tham số chung:
+## Tham số
 
 | Tham số | Mặc định | Ý nghĩa |
 |---|---|---|
-| `--model-dir` | tải từ HF | Thư mục chứa `encoder/decoder/joiner(.int8).onnx` và `tokens.txt` |
-| `--precision` | int8 (sherpa), fp32 (onnxruntime) | int8 cho CPU/điện thoại, fp32 cho GPU |
-| `--decoding` | greedy | `greedy` hoặc `beam` |
-| `--beam` | 4 | Số giả thuyết khi dùng beam search |
-| `--batch-size` | 16 | Số tệp giải mã cùng lúc |
+| `model` | `nano` | Tên model, repo Hugging Face hoặc thư mục chứa `encoder/decoder/joiner(.int8).onnx` và `tokens.txt` |
+| `device` | `auto` | `auto`: GPU khi đã cài `boxspeech[gpu]` và có GPU CUDA, nếu không thì CPU; `cpu`; `cuda` |
+| `backend` | `auto` | `auto`: sherpa-onnx trên CPU, onnxruntime trên GPU; `sherpa`; `onnxruntime` |
+| `precision` | tự chọn | int8 với sherpa-onnx (CPU), fp32 với onnxruntime (GPU) |
+| `decoding` | `greedy` | `greedy` hoặc `beam` |
+| `beam` | 4 | Số giả thuyết khi dùng beam search |
 
 Âm thanh đầu vào: wav/flac/ogg..., mono hoặc stereo, mọi tần số lấy mẫu (tự chuyển về 16 kHz mono).
 
-Trên Android/iOS: dùng các tệp ONNX với API `OfflineRecognizer` (transducer) của [sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx).
+Trên Android/iOS: dùng các tệp ONNX trên Hugging Face với API `OfflineRecognizer` (transducer) của [sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx).
 
 ## Kết quả
 

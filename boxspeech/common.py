@@ -1,4 +1,4 @@
-"""Shared helpers for the BoxSpeech inference scripts (audio loading, model download, detokenization)."""
+"""Audio loading, model download and detokenization shared by the backends."""
 import os
 from math import gcd
 
@@ -6,7 +6,7 @@ import numpy as np
 
 SAMPLE_RATE = 16000
 MIN_SAMPLES = int(0.2 * SAMPLE_RATE)  # clips shorter than 0.2 s are zero-padded
-HF_REPO = "contextboxai/BoxSpeech-nano"
+MODELS = {"nano": "contextboxai/BoxSpeech-nano"}  # name -> Hugging Face repo
 MODEL_FILES = ("encoder", "decoder", "joiner")
 
 
@@ -21,14 +21,16 @@ def model_paths(model_dir: str, precision: str = "int8") -> dict:
     return paths
 
 
-def get_model_dir(model_dir: str = None, precision: str = "int8") -> str:
-    """Return a local model directory; download only the needed files from Hugging Face if none is given."""
-    if model_dir:
-        return model_dir
+def get_model_dir(model: str = "nano", precision: str = "int8") -> str:
+    """model: a name from MODELS, a Hugging Face repo id or a local directory -> local directory with the ONNX files
+    (only the files for the requested precision are downloaded)."""
+    if os.path.isdir(model):
+        return model
+    repo = MODELS.get(model, model)
     from huggingface_hub import snapshot_download
     patterns = ["tokens.txt"] + ([f"{n}.int8.onnx" for n in MODEL_FILES] if precision == "int8"
                                  else [f"{n}.onnx" for n in MODEL_FILES])
-    return snapshot_download(HF_REPO, allow_patterns=patterns)
+    return snapshot_download(repo, allow_patterns=patterns)
 
 
 def load_audio(path: str) -> np.ndarray:
