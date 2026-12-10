@@ -97,3 +97,8 @@ Speed: sherpa-onnx int8, 4 CPU threads, greedy: RTF ≈ 0.007.
 - Model weights ([contextboxai/BoxSpeech-nano](https://huggingface.co/contextboxai/BoxSpeech-nano)): [CC BY-NC 4.0](https://creativecommons.org/licenses/by-nc/4.0/)
 
 For commercial use, contact **dinhthuan02022001@gmail.com** for a commercial license.
+
+
+## ViOS / CVNSS4.0 Studio (research integration)
+- [Browser Studio source](docs/index.html) — text simulation, microphone/file, CVNSS converter, ViOS trit ABI, JSON/SRT.
+- [Install native CPU or build Chrome WASM](VISPEECH.md). No bundled weights or WASM binaries. Original licensing is unchanged; research/non-commercial only.
