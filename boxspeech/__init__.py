@@ -5,10 +5,10 @@
     print(model.transcribe("audio.wav"))
     print(model.transcribe(["a.wav", "b.flac"]))   # list in -> list out
 """
-from .common import MODELS, SAMPLE_RATE, load_audio
+from .common import MAX_SEGMENT_S, MODELS, SAMPLE_RATE, load_audio, prepare_waveform, split_audio
 
-__version__ = "0.1.2"
-__all__ = ["load", "BoxSpeech", "MODELS", "SAMPLE_RATE", "load_audio", "__version__"]
+__version__ = "0.1.3"
+__all__ = ["load", "BoxSpeech", "MODELS", "SAMPLE_RATE", "MAX_SEGMENT_S", "load_audio", "split_audio", "__version__"]
 
 
 def _cuda_available() -> bool:
@@ -72,22 +72,88 @@ class BoxSpeech:
                 f"decoding={self.decoding!r})")
 
     def transcribe_waveforms(self, waveforms):
-        """list of mono float32 numpy arrays at 16 kHz, values in [-1, 1] -> list of texts."""
+        """list of short mono float32 numpy arrays at 16 kHz, values in [-1, 1] -> list of texts (one batch, no
+        splitting; use transcribe() for long audio)."""
+        from .common import pad_min
+        waveforms = [pad_min(w) for w in waveforms]
         if self.backend == "sherpa":
             return self._impl.transcribe(waveforms)
         return self._impl.transcribe(waveforms, self.decoding, self.beam)
 
-    def transcribe(self, audio, batch_size=16):
-        """audio: file path, numpy array (mono, 16 kHz) or a list of them. Returns a str for one input, else a list."""
+    @staticmethod
+    def _to_waveform(x):
         import numpy as np
-        single = isinstance(audio, (str, np.ndarray)) or hasattr(audio, "__fspath__")
-        items = [audio] if single else list(audio)
-        texts = []
-        for i in range(0, len(items), batch_size):
-            batch = [load_audio(str(x)) if not isinstance(x, np.ndarray) else np.asarray(x, dtype=np.float32)
-                     for x in items[i:i + batch_size]]
-            texts += self.transcribe_waveforms(batch)
+        if isinstance(x, np.ndarray):
+            return prepare_waveform(x)
+        return load_audio(x)
+
+    def _segments(self, items, batch_size, max_segment_s, errors):
+        """Yield (index, segments or exception) in input order; segments: list of (start_s, end_s, text).
+
+        Every input is split into segments of at most max_segment_s, and segments from all inputs are decoded
+        together in batches of batch_size, so memory use does not grow with the audio length."""
+        batch_size = batch_size or (16 if self.device == "cuda" else 4)  # CPU: small batches keep memory low
+        pending, parts, count, done = [], {}, {}, {}
+        nxt = 0
+
+        def flush():
+            order = sorted(range(len(pending)), key=lambda k: pending[k][3].shape[0])  # less padding
+            texts = self.transcribe_waveforms([pending[k][3] for k in order])
+            for k, text in zip(order, texts):
+                i, s, e, _ = pending[k]
+                parts[i].append((s / SAMPLE_RATE, e / SAMPLE_RATE, text))
+            pending.clear()
+            for i in [i for i in parts if len(parts[i]) == count[i]]:
+                done[i] = sorted(parts.pop(i))
+
+        for i, item in enumerate(items):
+            try:
+                x = self._to_waveform(item)
+            except Exception as e:  # noqa: BLE001
+                if errors == "raise":
+                    raise
+                done[i] = e
+            else:
+                spans = split_audio(x, max_segment_s)
+                parts[i], count[i] = [], len(spans)
+                for s, e in spans:
+                    pending.append((i, s, e, x[s:e]))
+                    if len(pending) >= batch_size:
+                        flush()
+            while nxt in done:
+                yield nxt, done.pop(nxt)
+                nxt += 1
+        if pending:
+            flush()
+        while nxt in done:
+            yield nxt, done.pop(nxt)
+            nxt += 1
+
+    @staticmethod
+    def _join(segments):
+        return " ".join(t for _, _, t in segments if t)
+
+    def transcribe(self, audio, batch_size=None, max_segment_s=MAX_SEGMENT_S):
+        """audio: file path, numpy array (mono 16 kHz float32) or a list of them -> str, or a list of str.
+
+        Audio of any length is accepted: it is split at pauses into segments of at most max_segment_s seconds,
+        decoded in batches of batch_size segments (default: 4 on CPU, 16 on GPU), and the segment texts are joined."""
+        single, items = self._as_items(audio)
+        texts = [self._join(seg) for _, seg in self._segments(items, batch_size, max_segment_s, "raise")]
         return texts[0] if single else texts
+
+    def transcribe_segments(self, audio, batch_size=None, max_segment_s=MAX_SEGMENT_S):
+        """Like transcribe(), but returns a list of {"start", "end", "text"} (seconds) per input."""
+        single, items = self._as_items(audio)
+        out = [[{"start": round(s, 2), "end": round(e, 2), "text": t} for s, e, t in seg if t]
+               for _, seg in self._segments(items, batch_size, max_segment_s, "raise")]
+        return out[0] if single else out
+
+    @staticmethod
+    def _as_items(audio):
+        import numpy as np
+        single = isinstance(audio, (str, bytes, np.ndarray)) or hasattr(audio, "__fspath__")
+        return single, ([audio] if single else list(audio))
 
 
 def load(model="nano", device="auto", backend="auto", precision=None, decoding="greedy", beam=4, num_threads=4):

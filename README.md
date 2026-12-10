@@ -29,6 +29,7 @@ boxspeech audio.wav                                  # GPU if available, otherwi
 boxspeech --decoding beam a.wav b.flac               # modified beam search (beam 4)
 boxspeech --list files.txt -o hyps.tsv               # one path per line -> "path<TAB>text"
 boxspeech --device cpu --precision fp32 audio.wav
+boxspeech --segments meeting.m4a                     # long audio: "path<TAB>start<TAB>end<TAB>text" per segment
 ```
 
 ## Python
@@ -40,7 +41,16 @@ model = boxspeech.load("nano")                       # or load("nano", device="c
 print(model.transcribe("audio.wav"))                 # -> str
 print(model.transcribe(["a.wav", "b.flac"]))         # -> list[str]
 print(model.transcribe(samples))                     # float32 numpy array, mono, 16 kHz, values in [-1, 1]
+print(model.transcribe_segments("meeting.mp3"))      # -> [{"start": 0.0, "end": 13.4, "text": "..."}, ...]
 ```
+
+## Long audio
+
+Audio of any length is accepted. Audio up to 30 s is decoded in one piece; longer audio is split at pauses into
+segments of at most 15 s (`max_segment_s`), the segments are decoded in batches (`batch_size`, default 4 on CPU and 16 on GPU) and the
+texts are joined, so memory use stays flat. A 60-minute recording takes about 27 s on 8 CPU threads
+(sherpa-onnx int8, about 1.2 GB RAM) and about 7 s on a GPU. Use `transcribe_segments()` or `--segments` to get
+start/end times for each segment.
 
 ## Options
 
@@ -52,8 +62,13 @@ print(model.transcribe(samples))                     # float32 numpy array, mono
 | `precision` | automatic | int8 with sherpa-onnx (CPU), fp32 with onnxruntime (GPU) |
 | `decoding` | `greedy` | `greedy` or `beam` |
 | `beam` | 4 | Number of active paths for beam search |
+| `max_segment_s` | 15 | (`transcribe`) audio longer than 30 s is split at pauses into segments of at most this length |
+| `batch_size` | 4 CPU / 16 GPU | (`transcribe`) segments decoded together |
 
-Input audio: wav/flac/ogg/..., mono or stereo, any sample rate (converted to 16 kHz mono).
+Input audio: wav/flac/ogg/mp3, mono or stereo, any sample rate (converted to 16 kHz mono). Other formats
+(m4a, mp4, aac, webm, ...) are decoded with `ffmpeg` when it is installed.
+
+The model files are downloaded once from Hugging Face; after that everything runs offline.
 
 On Android/iOS, use the ONNX files from Hugging Face with the transducer `OfflineRecognizer` API of [sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx).
 
