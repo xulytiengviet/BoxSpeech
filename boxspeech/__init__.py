@@ -7,7 +7,7 @@
 """
 from .common import MAX_SEGMENT_S, MODELS, SAMPLE_RATE, load_audio, prepare_waveform, split_audio
 
-__version__ = "0.1.3"
+__version__ = "0.1.4"
 __all__ = ["load", "BoxSpeech", "MODELS", "SAMPLE_RATE", "MAX_SEGMENT_S", "load_audio", "split_audio", "__version__"]
 
 

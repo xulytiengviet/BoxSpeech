@@ -4,6 +4,8 @@
 
 Offline Vietnamese speech recognition that is small enough for phones and fast on CPU and GPU.
 
+> Research and non-commercial use only. For commercial use, contact dinhthuan02022001@gmail.com.
+
 | Model | Parameters | Size | Hugging Face |
 |---|---|---|---|
 | BoxSpeech-nano | 14M | int8 19.6 MB · fp32 60.3 MB | [contextboxai/BoxSpeech-nano](https://huggingface.co/contextboxai/BoxSpeech-nano) |
@@ -89,4 +91,9 @@ Speed: sherpa-onnx int8, 4 CPU threads, greedy: RTF ≈ 0.007.
 
 ## License
 
-Apache License 2.0 (code and model).
+**Research and non-commercial use only.**
+
+- Code (this repository and the `boxspeech` PyPI package): [PolyForm Noncommercial 1.0.0](https://github.com/iamdinhthuan/BoxSpeech/blob/main/LICENSE)
+- Model weights ([contextboxai/BoxSpeech-nano](https://huggingface.co/contextboxai/BoxSpeech-nano)): [CC BY-NC 4.0](https://creativecommons.org/licenses/by-nc/4.0/)
+
+For commercial use, contact **dinhthuan02022001@gmail.com** for a commercial license.
