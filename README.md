@@ -76,6 +76,8 @@ On Android/iOS, use the ONNX files from Hugging Face with the transducer `Offlin
 
 [vi-asr-bench](https://github.com/nhathoang0110/vi-asr-bench), offline mode, syllable-level WER (%). The full table, with other models for comparison, is on the Hugging Face model page.
 
+![BoxSpeech-nano vs. other models on vi-asr-bench](https://raw.githubusercontent.com/iamdinhthuan/BoxSpeech/main/docs/bench_vs_models.png)
+
 | BoxSpeech-nano | Avg group A | Avg group B |
 |---|---:|---:|
 | int8, greedy | 5.52 | 15.93 |
