@@ -6,8 +6,8 @@ encoder/decoder/joiner: greedy (max 1 symbol per frame) or modified beam search 
 best = highest total log-probability).
 
 Examples:
-  python infer_onnxruntime.py audio.wav                                   # fp32, greedy, CPU
-  python infer_onnxruntime.py --device cuda --decoding beam a.wav b.wav   # needs onnxruntime-gpu
+  python infer_onnxruntime.py audio.wav                                   # fp32, greedy, GPU if available else CPU
+  python infer_onnxruntime.py --device cpu --decoding beam a.wav b.wav    # force CPU
   python infer_onnxruntime.py --list files.txt --output hyps.tsv --batch-size 32
 """
 import argparse
@@ -44,23 +44,36 @@ def log_softmax(x):
 
 
 class BoxSpeechOnnx:
-    def __init__(self, model_dir, precision="fp32", device="cpu", num_threads=4):
+    def __init__(self, model_dir, precision="fp32", device="auto", num_threads=4):
+        """device: 'auto' (GPU if onnxruntime-gpu and a CUDA GPU are available, else CPU), 'cuda' or 'cpu'."""
         p = model_paths(model_dir, precision)
         so = ort.SessionOptions()
         so.log_severity_level = 3
         so.intra_op_num_threads = num_threads
         so.inter_op_num_threads = 1
-        if device == "cuda":
+        want_gpu = device in ("auto", "cuda")
+        has_cuda_ep = "CUDAExecutionProvider" in ort.get_available_providers()
+        if want_gpu and has_cuda_ep:
             if hasattr(ort, "preload_dlls"):
-                ort.preload_dlls()
+                try:
+                    ort.preload_dlls()
+                except Exception:  # noqa: BLE001  missing CUDA libraries -> CPU fallback below
+                    pass
             providers = [("CUDAExecutionProvider", {"cudnn_conv_algo_search": "DEFAULT"}), "CPUExecutionProvider"]
             so.add_session_config_entry("session.intra_op.allow_spinning", "0")
         else:
             providers = ["CPUExecutionProvider"]
-        self.encoder, self.decoder, self.joiner = (
-            ort.InferenceSession(p[n], so, providers=providers) for n in ("encoder", "decoder", "joiner"))
-        if device == "cuda" and self.encoder.get_providers()[0] != "CUDAExecutionProvider":
-            print("warning: CUDA not available, running on CPU (install onnxruntime-gpu)", file=sys.stderr)
+        try:
+            self.encoder, self.decoder, self.joiner = (
+                ort.InferenceSession(p[n], so, providers=providers) for n in ("encoder", "decoder", "joiner"))
+        except Exception:  # noqa: BLE001  CUDA provider failed to start -> CPU
+            self.encoder, self.decoder, self.joiner = (
+                ort.InferenceSession(p[n], so, providers=["CPUExecutionProvider"]) for n in ("encoder", "decoder", "joiner"))
+        self.device = "cuda" if self.encoder.get_providers()[0] == "CUDAExecutionProvider" else "cpu"
+        if device == "cuda" and self.device == "cpu":
+            reason = "no GPU usable" if has_cuda_ep else "onnxruntime-gpu not installed"
+            print(f"warning: CUDA requested but {reason}; running on CPU", file=sys.stderr)
+        print(f"device: {self.device}", file=sys.stderr)
         self.context_size = int(self.decoder.get_modelmeta().custom_metadata_map.get("context_size", 2))
         self.tokens = read_tokens(p["tokens"])
         self.blank = 0
@@ -153,7 +166,8 @@ def main():
     ap.add_argument("--model-dir", help="local model directory (default: download from Hugging Face)")
     ap.add_argument("--precision", choices=["fp32", "int8"], default="fp32",
                     help="fp32 is recommended on GPU; int8 is smaller and meant for CPU")
-    ap.add_argument("--device", choices=["cpu", "cuda"], default="cpu")
+    ap.add_argument("--device", choices=["auto", "cpu", "cuda"], default="auto",
+                    help="auto: GPU when onnxruntime-gpu and a CUDA GPU are available, otherwise CPU")
     ap.add_argument("--decoding", choices=["greedy", "beam"], default="greedy")
     ap.add_argument("--beam", type=int, default=4)
     ap.add_argument("--num-threads", type=int, default=4, help="onnxruntime intra-op threads (use 1 on GPU)")

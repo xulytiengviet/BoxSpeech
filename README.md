@@ -30,8 +30,14 @@ python infer_sherpa.py --list files.txt --output hyps.tsv         # mỗi dòng 
 ### onnxruntime (CPU hoặc GPU, xử lý theo lô)
 
 ```bash
-python infer_onnxruntime.py audio.wav                                                   # fp32, CPU
-python infer_onnxruntime.py --device cuda --num-threads 1 --decoding beam --list files.txt --output hyps.tsv
+python infer_onnxruntime.py audio.wav                                    # fp32; tự dùng GPU nếu có, không thì CPU
+python infer_onnxruntime.py --decoding beam --list files.txt --output hyps.tsv
+python infer_onnxruntime.py --device cpu audio.wav                       # ép chạy CPU
+```
+
+`--device auto` (mặc định) dùng GPU khi đã cài `onnxruntime-gpu` và máy có GPU CUDA; nếu không thì tự chạy CPU. `infer_sherpa.py` luôn chạy CPU.
+
+```bash
 ```
 
 ### Trong Python
