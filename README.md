@@ -1,3 +1,5 @@
+<p align="center"><img src="https://raw.githubusercontent.com/iamdinhthuan/BoxSpeech/main/docs/banner.png" alt="BoxSpeech" width="100%"></p>
+
 # BoxSpeech
 
 Offline Vietnamese speech recognition that is small enough for phones and fast on CPU and GPU.

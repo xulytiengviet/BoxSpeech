@@ -7,7 +7,7 @@
 """
 from .common import MODELS, SAMPLE_RATE, load_audio
 
-__version__ = "0.1.1"
+__version__ = "0.1.2"
 __all__ = ["load", "BoxSpeech", "MODELS", "SAMPLE_RATE", "load_audio", "__version__"]
 
 
