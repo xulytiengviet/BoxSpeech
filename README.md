@@ -1,31 +1,31 @@
 # BoxSpeech
 
-Nhận dạng tiếng nói tiếng Việt offline, nhỏ gọn, chạy trên CPU, GPU và điện thoại.
+Offline Vietnamese speech recognition that is small enough for phones and fast on CPU and GPU.
 
-| Mô hình | Tham số | Kích thước | Hugging Face |
+| Model | Parameters | Size | Hugging Face |
 |---|---|---|---|
-| BoxSpeech-nano | 14M | int8 19,6 MB · fp32 60,3 MB | [contextboxai/BoxSpeech-nano](https://huggingface.co/contextboxai/BoxSpeech-nano) |
+| BoxSpeech-nano | 14M | int8 19.6 MB · fp32 60.3 MB | [contextboxai/BoxSpeech-nano](https://huggingface.co/contextboxai/BoxSpeech-nano) |
 
-Kiến trúc Zipformer + RNN-T (transducer), offline; đầu ra có viết hoa và dấu câu. Model được tải tự động từ Hugging Face ở lần chạy đầu.
+Zipformer encoder + RNN-T (transducer), non-streaming. The output is cased and punctuated. Model files are downloaded from Hugging Face on first use.
 
-## Kiến trúc
+## Architecture
 
-![Kiến trúc BoxSpeech-nano](https://raw.githubusercontent.com/iamdinhthuan/BoxSpeech/main/docs/architecture.png)
+![BoxSpeech-nano architecture](https://raw.githubusercontent.com/iamdinhthuan/BoxSpeech/main/docs/architecture.png)
 
-## Cài đặt
+## Installation
 
 ```bash
 pip install boxspeech                  # CPU (sherpa-onnx)
-pip install "boxspeech[gpu]"           # thêm onnxruntime-gpu để chạy GPU (CUDA 12)
-pip install "boxspeech[onnxruntime]"   # thêm backend onnxruntime trên CPU
+pip install "boxspeech[gpu]"           # adds onnxruntime-gpu for CUDA GPUs (CUDA 12)
+pip install "boxspeech[onnxruntime]"   # adds the onnxruntime backend on CPU
 ```
 
-## Dòng lệnh
+## Command line
 
 ```bash
-boxspeech audio.wav                                  # tự chọn: GPU nếu có, không thì CPU
+boxspeech audio.wav                                  # GPU if available, otherwise CPU
 boxspeech --decoding beam a.wav b.flac               # modified beam search (beam 4)
-boxspeech --list files.txt -o hyps.tsv               # mỗi dòng một đường dẫn -> "đường_dẫn<TAB>văn_bản"
+boxspeech --list files.txt -o hyps.tsv               # one path per line -> "path<TAB>text"
 boxspeech --device cpu --precision fp32 audio.wav
 ```
 
@@ -34,40 +34,40 @@ boxspeech --device cpu --precision fp32 audio.wav
 ```python
 import boxspeech
 
-model = boxspeech.load("nano")                       # hoặc load("nano", device="cpu", decoding="beam")
+model = boxspeech.load("nano")                       # or load("nano", device="cpu", decoding="beam")
 print(model.transcribe("audio.wav"))                 # -> str
 print(model.transcribe(["a.wav", "b.flac"]))         # -> list[str]
-print(model.transcribe(samples))                     # numpy float32, mono, 16 kHz, giá trị trong [-1, 1]
+print(model.transcribe(samples))                     # float32 numpy array, mono, 16 kHz, values in [-1, 1]
 ```
 
-## Tham số
+## Options
 
-| Tham số | Mặc định | Ý nghĩa |
+| Option | Default | Description |
 |---|---|---|
-| `model` | `nano` | Tên model, repo Hugging Face hoặc thư mục chứa `encoder/decoder/joiner(.int8).onnx` và `tokens.txt` |
-| `device` | `auto` | `auto`: GPU khi đã cài `boxspeech[gpu]` và có GPU CUDA, nếu không thì CPU; `cpu`; `cuda` |
-| `backend` | `auto` | `auto`: sherpa-onnx trên CPU, onnxruntime trên GPU; `sherpa`; `onnxruntime` |
-| `precision` | tự chọn | int8 với sherpa-onnx (CPU), fp32 với onnxruntime (GPU) |
-| `decoding` | `greedy` | `greedy` hoặc `beam` |
-| `beam` | 4 | Số giả thuyết khi dùng beam search |
+| `model` | `nano` | Model name, Hugging Face repo id, or a local directory with `encoder/decoder/joiner(.int8).onnx` and `tokens.txt` |
+| `device` | `auto` | `auto`: GPU when `boxspeech[gpu]` is installed and a CUDA GPU is present, otherwise CPU; `cpu`; `cuda` |
+| `backend` | `auto` | `auto`: sherpa-onnx on CPU, onnxruntime on GPU; `sherpa`; `onnxruntime` |
+| `precision` | automatic | int8 with sherpa-onnx (CPU), fp32 with onnxruntime (GPU) |
+| `decoding` | `greedy` | `greedy` or `beam` |
+| `beam` | 4 | Number of active paths for beam search |
 
-Âm thanh đầu vào: wav/flac/ogg..., mono hoặc stereo, mọi tần số lấy mẫu (tự chuyển về 16 kHz mono).
+Input audio: wav/flac/ogg/..., mono or stereo, any sample rate (converted to 16 kHz mono).
 
-Trên Android/iOS: dùng các tệp ONNX trên Hugging Face với API `OfflineRecognizer` (transducer) của [sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx).
+On Android/iOS, use the ONNX files from Hugging Face with the transducer `OfflineRecognizer` API of [sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx).
 
-## Kết quả
+## Results
 
-[vi-asr-bench](https://github.com/nhathoang0110/vi-asr-bench), offline, WER (%) theo âm tiết. Bảng đầy đủ, có so sánh với các mô hình khác, nằm trên trang Hugging Face.
+[vi-asr-bench](https://github.com/nhathoang0110/vi-asr-bench), offline mode, syllable-level WER (%). The full table, with other models for comparison, is on the Hugging Face model page.
 
-| BoxSpeech-nano | TB nhóm A | TB nhóm B |
+| BoxSpeech-nano | Avg group A | Avg group B |
 |---|---:|---:|
 | int8, greedy | 5.52 | 15.93 |
 | int8, beam 4 | 5.35 | 15.59 |
 | fp32, greedy | 5.46 | 15.89 |
 | fp32, beam 4 | 5.30 | 15.58 |
 
-Tốc độ: sherpa-onnx int8, CPU 4 luồng, greedy, RTF ≈ 0,007.
+Speed: sherpa-onnx int8, 4 CPU threads, greedy: RTF ≈ 0.007.
 
-## Giấy phép
+## License
 
-Apache License 2.0 (mã và mô hình).
+Apache License 2.0 (code and model).
